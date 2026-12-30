@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>لعبة Golf 7R 3D - طريق سريع لا نهائي مع منحنيات</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a66b8;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      color: #f1f5f9;
+    }
+    #renderCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      outline: none;
+    }
+    .rear-mirror-wrap {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .rear-mirror {
+      width: min(360px, 72vw);
+      height: 52px;
+      background: linear-gradient(180deg, #1e3a5f 0%, #3a4f66 48%, #23272e 52%, #15181c 100%);
+      border: 3px solid #2b2f36;
+      border-radius: 10px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), inset 0 0 12px rgba(255, 255, 255, 0.12);
+      position: relative;
+      overflow: hidden;
+    }
+    .rear-mirror::before {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 65%;
+      height: 46%;
+      background: repeating-linear-gradient(
+        90deg,
+        transparent 0px,
+        transparent 38%,
+        rgba(255,255,255,0.45) 39%,
+        rgba(255,255,255,0.45) 41%,
+        transparent 42%
+      );
+      clip-path: polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%);
+    }
+    .mirror-charm {
+      font-size: 20px;
+      margin-top: -2px;
+      margin-left: 110px;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5));
+      animation: swing 2.8s ease-in-out infinite;
+    }
+    @keyframes swing {
+      0%, 100% { transform: rotate(-6deg); }
+      50% { transform: rotate(6deg); }
+    }
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 10px 14px;
+      z-index: 20;
+      min-width: 225px;
+      max-width: 270px;
+    }
+    .hud-top h1 {
+      font-size: 14px;
+      color: #60a5fa;
+      margin-bottom: 4px;
+    }
+    .hud-top p {
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+    .model-status {
+      margin-top: 6px;
+      font-size: 10.5px;
+      color: #93c5fd;
+      word-break: break-word;
+    }
+    .speedometer {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 8px 14px;
+      text-align: center;
+      z-index: 20;
+      min-width: 100px;
+    }
+    .speed-val {
+      font-size: 26px;
+      font-weight: 700;
+      color: #38bdf8;
+      line-height: 1.1;
+    }
+    .speed-unit {
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .touch-controls {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      direction: ltr;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .ctrl-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .ctrl-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.72);
+      color: #fff;
+      font-size: 20px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      cursor: pointer;
+    }
+    .ctrl-btn:active {
+      background: rgba(59, 130, 246, 0.85);
+      transform: scale(0.95);
+    }
+    @media (max-width: 640px) {
+      .hud-top { top: 76px; right: 10px; min-width: 180px; }
+      .speedometer { top: 76px; left: 10px; min-width: 84px; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      .rear-mirror-wrap { display: none; }
+      .hud-top { top: 10px; right: 10px; padding: 8px 10px; min-width: 190px; }
+      .speedometer { top: 10px; left: 10px; padding: 6px 10px; }
+      .touch-controls { bottom: 26px; }
+      .ctrl-btn { width: 52px; height: 52px; }
+    }
+  </style>
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+</head>
+<body>
+  <div class="rear-mirror-wrap">
+    <div class="rear-mirror"></div>
+    <div class="mirror-charm">🌙</div>
+  </div>
+
+  <div class="hud-top">
+    <h1>Golf 7R — طريق سريع 3D</h1>
+    <p>القيادة: <strong>WASD</strong> أو الأسهم<br />الفرامل: <strong>Space</strong> | فيراجات لا نهائية</p>
+    <div class="model-status" id="modelStatus">جاري تهيئة المشهد...</div>
+  </div>
+
+  <div class="speedometer">
+    <div class="speed-val" id="speedVal">0</div>
+    <div class="speed-unit">كم / ساعة</div>
+  </div>
+
+  <canvas id="renderCanvas"></canvas>
+
+  <div class="touch-controls">
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="btnLeft" aria-label="يسار">◀</button>
+      <button class="ctrl-btn" id="btnRight" aria-label="يمين">▶</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="ctrl-btn" id="btnBrake" aria-label="رجوع">▼</button>
+      <button class="ctrl-btn" id="btnGas" aria-label="تقدم">▲</button>
+    </div>
+  </div>
+
+  <script>
+    // ضع هنا رابط GLB المباشر (يدعم CORS) بدون أي تنزيل للمستخدم
+    const REMOTE_GLB_URLS = [
+      // مثال: "https://cdn.example.com/models/volkswagen_golf_7..glb"
+      "./volkswagen_golf_7..glb"
+    ];
+
+    // اختياري: إذا أردت دمج النموذج داخل HTML نفسه، ضع سلسلة Base64 هنا
+    const EMBEDDED_GLB_BASE64 = "";
+
+    const canvas = document.getElementById("renderCanvas");
+    const speedValEl = document.getElementById("speedVal");
+    const modelStatusEl = document.getElementById("modelStatus");
+
+    function reportError(prefix, err) {
+      const msg = (err && (err.message || err.reason?.message || err.reason)) || String(err || "خطأ غير معروف");
+      if (modelStatusEl) modelStatusEl.textContent = prefix + ": " + msg;
+    }
+
+    window.addEventListener("error", (e) => reportError("خطأ", e.error || e.message));
+    window.addEventListener("unhandledrejection", (e) => reportError("فشل وعد", e.reason));
+
+    if (!window.BABYLON) {
+      reportError("Babylon.js غير متوفر", "تحقق من الاتصال أو السماح بتحميل CDN");
+    }
+
+    const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+
+    function getRoadCurveX(z) {
+      return Math.sin(z * 0.0085) * 18 + Math.sin(z * 0.0032) * 26;
+    }
+    function getRoadSlopeDX(z) {
+      return Math.cos(z * 0.0085) * 18 * 0.0085 + Math.cos(z * 0.0032) * 26 * 0.0032;
+    }
+    function getRoadHeightY(z) {
+      return Math.sin(z * 0.0055) * 1.4;
+    }
+
+    const input = { forward: false, backward: false, left: false, right: false, brake: false };
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
+      if (e.code === "ArrowUp" || e.code === "KeyW") input.forward = true;
+      if (e.code === "ArrowDown" || e.code === "KeyS") input.backward = true;
+      if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = true;
+      if (e.code === "ArrowRight" || e.code === "KeyD") input.right = true;
+      if (e.code === "Space") input.brake = true;
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowUp" || e.code === "KeyW") input.forward = false;
+      if (e.code === "ArrowDown" || e.code === "KeyS") input.backward = false;
+      if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") input.right = false;
+      if (e.code === "Space") input.brake = false;
+    });
+
+    function bindHoldButton(id, key) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); input[key] = true; };
+      const end = (e) => { e.preventDefault(); input[key] = false; };
+      el.addEventListener("pointerdown", start);
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointerleave", end);
+      el.addEventListener("pointercancel", end);
+    }
+    bindHoldButton("btnGas", "forward");
+    bindHoldButton("btnBrake", "backward");
+    bindHoldButton("btnLeft", "left");
+    bindHoldButton("btnRight", "right");
+
+    function createLicensePlate(scene, text, parent, zPos) {
+      const tex = new BABYLON.DynamicTexture("plateTex_" + text, { width: 256, height: 64 }, scene, false);
+      const ctx = tex.getContext();
+      ctx.fillStyle = "#f2c94c";
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.strokeStyle = "#222";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, 252, 60);
+      ctx.fillStyle = "#111";
+      ctx.font = "bold 30px monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 128, 34);
+      tex.update();
+
+      const mat = new BABYLON.StandardMaterial("plateMat_" + text, scene);
+      mat.diffuseTexture = tex;
+      mat.emissiveColor = new BABYLON.Color3(0.25, 0.2, 0.05);
+
+      const plate = BABYLON.MeshBuilder.CreateBox("plate_" + text, { width: 0.56, height: 0.14, depth: 0.04 }, scene);
+      plate.position.set(0, 0.56, zPos);
+      plate.material = mat;
+      plate.parent = parent;
+    }
+
+    function buildProceduralGolf(scene, name = "golf_7r_fallback", bodyColor = new BABYLON.Color3(0.05, 0.26, 0.78), plateText = "61588 118 16") {
+      const root = new BABYLON.TransformNode(name, scene);
+
+      const bodyMat = new BABYLON.PBRMaterial(name + "_bodyMat", scene);
+      bodyMat.albedoColor = bodyColor;
+      bodyMat.metallic = 0.65;
+      bodyMat.roughness = 0.22;
+
+      const glassMat = new BABYLON.PBRMaterial(name + "_glassMat", scene);
+      glassMat.albedoColor = new BABYLON.Color3(0.06, 0.09, 0.14);
+      glassMat.metallic = 0.1;
+      glassMat.roughness = 0.06;
+      glassMat.alpha = 0.9;
+
+      const tireMat = new BABYLON.StandardMaterial(name + "_tireMat", scene);
+      tireMat.diffuseColor = new BABYLON.Color3(0.08, 0.08, 0.08);
+
+      const rimMat = new BABYLON.PBRMaterial(name + "_rimMat", scene);
+      rimMat.albedoColor = new BABYLON.Color3(0.8, 0.82, 0.86);
+      rimMat.metallic = 0.9;
+      rimMat.roughness = 0.2;
+
+      const taillightMat = new BABYLON.StandardMaterial(name + "_tl", scene);
+      taillightMat.emissiveColor = new BABYLON.Color3(0.95, 0.08, 0.08);
+
+      const exhaustMat = new BABYLON.PBRMaterial(name + "_exh", scene);
+      exhaustMat.albedoColor = new BABYLON.Color3(0.85, 0.85, 0.9);
+      exhaustMat.metallic = 1.0;
+      exhaustMat.roughness = 0.15;
+
+      const depth = 4.25;
+      const chassis = BABYLON.MeshBuilder.CreateBox(name + "_chassis", { width: 1.84, height: 0.56, depth }, scene);
+      chassis.position.y = 0.6;
+      chassis.material = bodyMat;
+      chassis.parent = root;
+
+      const cabin = BABYLON.MeshBuilder.CreateBox(name + "_cabin", { width: 1.58, height: 0.52, depth: 2.4 }, scene);
+      cabin.position.set(0, 1.12, -0.32);
+      cabin.material = glassMat;
+      cabin.parent = root;
+
+      const roof = BABYLON.MeshBuilder.CreateBox(name + "_roof", { width: 1.54, height: 0.08, depth: 2.3 }, scene);
+      roof.position.set(0, 1.4, -0.32);
+      roof.material = bodyMat;
+      roof.parent = root;
+
+      const spoiler = BABYLON.MeshBuilder.CreateBox(name + "_spoiler", { width: 1.5, height: 0.07, depth: 0.24 }, scene);
+      spoiler.position.set(0, 1.42, -1.48);
+      spoiler.material = bodyMat;
+      spoiler.parent = root;
+
+      [-0.62, 0.62].forEach((x, idx) => {
+        const tl = BABYLON.MeshBuilder.CreateBox(name + "_tl_" + idx, { width: 0.44, height: 0.12, depth: 0.06 }, scene);
+        tl.position.set(x, 0.74, -depth / 2);
+        tl.material = taillightMat;
+        tl.parent = root;
+      });
+
+      [-0.62, -0.46, 0.46, 0.62].forEach((x, idx) => {
+        const pipe = BABYLON.MeshBuilder.CreateCylinder(name + "_exh_" + idx, { diameter: 0.09, height: 0.16 }, scene);
+        pipe.rotation.x = Math.PI / 2;
+        pipe.position.set(x, 0.36, -depth / 2 - 0.02);
+        pipe.material = exhaustMat;
+        pipe.parent = root;
+      });
+
+      createLicensePlate(scene, plateText, root, -depth / 2 - 0.02);
+
+      const wheels = [];
+      [[-0.93, 0.35, 1.3], [0.93, 0.35, 1.3], [-0.93, 0.35, -1.3], [0.93, 0.35, -1.3]].forEach(([x, y, z], idx) => {
+        const w = BABYLON.MeshBuilder.CreateCylinder(name + "_w_" + idx, { diameter: 0.7, height: 0.28, tessellation: 18 }, scene);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(x, y, z);
+        w.material = tireMat;
+        w.parent = root;
+
+        const r = BABYLON.MeshBuilder.CreateCylinder(name + "_r_" + idx, { diameter: 0.44, height: 0.3, tessellation: 12 }, scene);
+        r.rotation.z = Math.PI / 2;
+        r.material = rimMat;
+        r.parent = w;
+        wheels.push(w);
+      });
+
+      return { root, wheels, isExternal: false };
+    }
+
+    function buildPalmTree(scene, trunkMat, leafMat) {
+      const palm = new BABYLON.TransformNode("palm", scene);
+      const trunk = BABYLON.MeshBuilder.CreateCylinder("trunk", { diameterTop: 0.28, diameterBottom: 0.52, height: 7.5, tessellation: 8 }, scene);
+      trunk.position.y = 3.75;
+      trunk.material = trunkMat;
+      trunk.parent = palm;
+
+      for (let i = 0; i < 7; i++) {
+        const frond = BABYLON.MeshBuilder.CreateBox("frond_" + i, { width: 0.55, height: 0.12, depth: 3.6 }, scene);
+        frond.position.set(0, 7.5, 0);
+        frond.rotation.y = (i / 7) * Math.PI * 2;
+        frond.rotation.x = 0.45;
+        frond.material = leafMat;
+        frond.parent = palm;
+      }
+      return palm;
+    }
+
+    function createRoadChunk(scene, chunkLength, mats, hasBridge) {
+      const chunk = new BABYLON.TransformNode("chunk", scene);
+
+      const asphalt = BABYLON.MeshBuilder.CreateBox("asphalt", { width: 16, height: 0.1, depth: chunkLength + 0.6 }, scene);
+      asphalt.position.y = -0.05;
+      asphalt.material = mats.asphalt;
+      asphalt.receiveShadows = true;
+      asphalt.parent = chunk;
+
+      [-26, 26].forEach((xSide, idx) => {
+        const hill = BABYLON.MeshBuilder.CreateBox("hill_" + idx, { width: 34, height: 3.5, depth: chunkLength + 0.8 }, scene);
+        hill.position.set(xSide, 0.8, 0);
+        hill.rotation.z = idx === 0 ? -0.14 : 0.14;
+        hill.material = mats.terrain;
+        hill.parent = chunk;
+      });
+
+      [-8.3, 8.3].forEach((xSide) => {
+        const rail = BABYLON.MeshBuilder.CreateBox("rail", { width: 0.28, height: 0.65, depth: chunkLength + 0.4 }, scene);
+        rail.position.set(xSide, 0.55, 0);
+        rail.material = mats.rail;
+        rail.parent = chunk;
+      });
+
+      const yellowLine = BABYLON.MeshBuilder.CreateBox("yLine", { width: 0.22, height: 0.04, depth: chunkLength + 0.4 }, scene);
+      yellowLine.position.set(-7.6, 0.03, 0);
+      yellowLine.material = mats.yellowLine;
+      yellowLine.parent = chunk;
+
+      [-2.6, 2.6].forEach((laneX) => {
+        const dash = BABYLON.MeshBuilder.CreateBox("dash", { width: 0.2, height: 0.04, depth: 4.5 }, scene);
+        dash.position.set(laneX, 0.03, 0);
+        dash.material = mats.whiteLine;
+        dash.parent = chunk;
+      });
+
+      const pole = BABYLON.MeshBuilder.CreateCylinder("pole", { diameter: 0.16, height: 9.5 }, scene);
+      pole.position.set(-8.6, 4.75, 0);
+      pole.material = mats.pole;
+      pole.parent = chunk;
+
+      const arm = BABYLON.MeshBuilder.CreateBox("arm", { width: 3.2, height: 0.12, depth: 0.14 }, scene);
+      arm.position.set(-7.1, 9.4, 0);
+      arm.material = mats.pole;
+      arm.parent = chunk;
+
+      const palm = buildPalmTree(scene, mats.trunk, mats.leaf);
+      palm.position.set(12.2, 0.4, 0);
+      palm.parent = chunk;
+
+      if (hasBridge) {
+        const bridgeDeck = BABYLON.MeshBuilder.CreateBox("bridgeDeck", { width: 42, height: 1.4, depth: 6.5 }, scene);
+        bridgeDeck.position.set(0, 7.6, 0);
+        bridgeDeck.material = mats.bridge;
+        bridgeDeck.parent = chunk;
+
+        [-11, 11].forEach((px) => {
+          const pillar = BABYLON.MeshBuilder.CreateBox("pillar", { width: 1.4, height: 8, depth: 2.2 }, scene);
+          pillar.position.set(px, 3.6, 0);
+          pillar.material = mats.bridge;
+          pillar.parent = chunk;
+        });
+      }
+
+      return chunk;
+    }
+
+    function normalizeModelScale(root, targetLength = 4.25) {
+      root.computeWorldMatrix(true);
+      const bounds = root.getHierarchyBoundingVectors(true);
+      const size = bounds.max.subtract(bounds.min);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const scaleFactor = targetLength / maxDim;
+      root.scaling.scaleInPlace(scaleFactor);
+
+      root.computeWorldMatrix(true);
+      const updated = root.getHierarchyBoundingVectors(true);
+      root.position.y += -updated.min.y;
+    }
+
+    function withTimeout(promise, ms = 7000) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))
+      ]);
+    }
+
+    async function loadGlbFromSource(scene, rootUrl, fileName, shadowGenerator) {
+      const result = await withTimeout(
+        BABYLON.SceneLoader.ImportMeshAsync("", rootUrl, fileName, scene, undefined, ".glb"),
+        8000
+      );
+      const wrapper = new BABYLON.TransformNode("ext_golf_7r", scene);
+      const modelRoot = result.meshes[0];
+      modelRoot.parent = wrapper;
+      modelRoot.rotation.y = Math.PI;
+
+      result.meshes.forEach((m) => {
+        m.receiveShadows = true;
+        shadowGenerator.addShadowCaster(m, true);
+      });
+
+      normalizeModelScale(wrapper, 4.25);
+      return { root: wrapper, wheels: [], isExternal: true };
+    }
+
+    async function tryLoadCloudOrLocalGolf(scene, shadowGenerator) {
+      if (EMBEDDED_GLB_BASE64 && EMBEDDED_GLB_BASE64.trim().length > 100) {
+        const uri = EMBEDDED_GLB_BASE64.startsWith("data:")
+          ? EMBEDDED_GLB_BASE64
+          : "data:model/gltf-binary;base64," + EMBEDDED_GLB_BASE64.trim();
+        return await loadGlbFromSource(scene, "", uri, shadowGenerator);
+      }
+
+      for (const fullPath of REMOTE_GLB_URLS) {
+        const lastSlash = fullPath.lastIndexOf("/");
+        const rootUrl = lastSlash >= 0 ? fullPath.slice(0, lastSlash + 1) : "";
+        const fileName = lastSlash >= 0 ? fullPath.slice(lastSlash + 1) : fullPath;
+        try {
+          return await loadGlbFromSource(scene, rootUrl, fileName, shadowGenerator);
+        } catch (_) {}
+      }
+      throw new Error("No GLB source available");
+    }
+
+    async function createScene() {
+      const scene = new BABYLON.Scene(engine);
+      scene.clearColor = new BABYLON.Color4(0.18, 0.52, 0.88, 1);
+      scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
+      scene.fogColor = new BABYLON.Color3(0.55, 0.72, 0.9);
+      scene.fogDensity = 0.0042;
+
+      const camera = new BABYLON.ArcRotateCamera(
+        "followCam",
+        -Math.PI / 2,
+        Math.PI / 2.55,
+        7.4,
+        new BABYLON.Vector3(0, 1.35, 0),
+        scene
+      );
+      camera.attachControl(canvas, true);
+      camera.lowerRadiusLimit = 4.5;
+      camera.upperRadiusLimit = 18;
+      camera.maxPolarAngle = Math.PI / 2.05;
+
+      const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, 0), scene);
+      hemi.intensity = 0.95;
+
+      const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.5, -1.1, -0.4), scene);
+      sun.position = new BABYLON.Vector3(30, 55, 25);
+      sun.intensity = 1.45;
+
+      const shadowGenerator = new BABYLON.ShadowGenerator(2048, sun);
+      shadowGenerator.useBlurExponentialShadowMap = true;
+      shadowGenerator.blurKernel = 20;
+
+      const mats = {
+        asphalt: new BABYLON.StandardMaterial("asphalt", scene),
+        terrain: new BABYLON.StandardMaterial("terrain", scene),
+        rail: new BABYLON.StandardMaterial("rail", scene),
+        whiteLine: new BABYLON.StandardMaterial("whiteLine", scene),
+        yellowLine: new BABYLON.StandardMaterial("yellowLine", scene),
+        pole: new BABYLON.StandardMaterial("pole", scene),
+        trunk: new BABYLON.StandardMaterial("trunk", scene),
+        leaf: new BABYLON.StandardMaterial("leaf", scene),
+        bridge: new BABYLON.StandardMaterial("bridge", scene)
+      };
+      mats.asphalt.diffuseColor = new BABYLON.Color3(0.28, 0.29, 0.32);
+      mats.terrain.diffuseColor = new BABYLON.Color3(0.56, 0.51, 0.39);
+      mats.rail.diffuseColor = new BABYLON.Color3(0.7, 0.74, 0.78);
+      mats.whiteLine.diffuseColor = new BABYLON.Color3(0.95, 0.95, 0.95);
+      mats.yellowLine.diffuseColor = new BABYLON.Color3(0.95, 0.75, 0.15);
+      mats.pole.diffuseColor = new BABYLON.Color3(0.55, 0.58, 0.62);
+      mats.trunk.diffuseColor = new BABYLON.Color3(0.36, 0.24, 0.14);
+      mats.leaf.diffuseColor = new BABYLON.Color3(0.16, 0.38, 0.16);
+      mats.bridge.diffuseColor = new BABYLON.Color3(0.78, 0.79, 0.8);
+
+      const CHUNK_COUNT = 26;
+      const CHUNK_LEN = 12;
+      const chunks = [];
+      for (let i = 0; i < CHUNK_COUNT; i++) {
+        const z = (i - 4) * CHUNK_LEN;
+        const c = createRoadChunk(scene, CHUNK_LEN, mats, i % 11 === 6);
+        c.position.set(getRoadCurveX(z), getRoadHeightY(z), z);
+        c.rotation.y = Math.atan(getRoadSlopeDX(z));
+        chunks.push({ node: c, z });
+      }
+
+      let golfCar = buildProceduralGolf(scene, "golf_7r_fallback", new BABYLON.Color3(0.05, 0.26, 0.78), "61588 118 16");
+      golfCar.root.getChildMeshes().forEach((m) => {
+        m.receiveShadows = true;
+        shadowGenerator.addShadowCaster(m);
+      });
+
+      let worldZ = 0;
+      let laneOffset = 0;
+      let speed = 18;
+      const maxSpeed = 48;
+      const accel = 22;
+      const friction = 7;
+
+      engine.runRenderLoop(() => {
+        if (scene && scene.activeCamera) scene.render();
+      });
+      modelStatusEl.textContent = "جاري تحميل Golf 7R من الرابط...";
+
+      tryLoadCloudOrLocalGolf(scene, shadowGenerator)
+        .then((loaded) => {
+          golfCar.root.dispose();
+          golfCar = loaded;
+          modelStatusEl.textContent = "Golf 7R جاهزة للعب";
+        })
+        .catch(() => {
+          modelStatusEl.textContent = "وضع اللعب السريع نشط (أضف رابط GLB في REMOTE_GLB_URLS)";
+        });
+
+      scene.onBeforeRenderObservable.add(() => {
+        const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+
+        if (input.forward) speed += accel * dt;
+        else if (input.backward) speed -= accel * 0.9 * dt;
+        else if (Math.abs(speed) < friction * dt) speed = 0;
+        else speed -= Math.sign(speed) * friction * dt;
+
+        if (input.brake) {
+          if (Math.abs(speed) < accel * 1.8 * dt) speed = 0;
+          else speed -= Math.sign(speed) * accel * 1.8 * dt;
+        }
+
+        speed = Math.max(-12, Math.min(maxSpeed, speed));
+        worldZ += speed * dt;
+
+        const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        laneOffset = Math.max(-6.2, Math.min(6.2, laneOffset + steer * 8.5 * dt));
+
+        const roadX = getRoadCurveX(worldZ);
+        const roadY = getRoadHeightY(worldZ);
+        const roadAngle = Math.atan(getRoadSlopeDX(worldZ));
+
+        golfCar.root.position.set(roadX + laneOffset, roadY, worldZ);
+        golfCar.root.rotation.y = roadAngle + steer * 0.06;
+
+        golfCar.wheels.forEach((w) => { w.rotation.x += speed * dt * 2.4; });
+
+        const minZ = worldZ - CHUNK_LEN * 4;
+        const maxZ = worldZ + CHUNK_LEN * (CHUNK_COUNT - 4);
+        chunks.forEach((c) => {
+          if (c.z < minZ) {
+            c.z += CHUNK_COUNT * CHUNK_LEN;
+          } else if (c.z > maxZ) {
+            c.z -= CHUNK_COUNT * CHUNK_LEN;
+          }
+          c.node.position.set(getRoadCurveX(c.z), getRoadHeightY(c.z), c.z);
+          c.node.rotation.y = Math.atan(getRoadSlopeDX(c.z));
+        });
+
+        const targetPos = new BABYLON.Vector3(golfCar.root.position.x, roadY + 1.25, golfCar.root.position.z);
+        camera.target = BABYLON.Vector3.Lerp(camera.target, targetPos, 0.16);
+        camera.alpha = BABYLON.Scalar.Lerp(camera.alpha, -Math.PI / 2 - roadAngle, 0.08);
+
+        speedValEl.textContent = Math.round(Math.abs(speed) * 3.6);
+      });
+
+      return scene;
+    }
+
+    createScene().catch((err) => reportError("فشل إنشاء المشهد", err));
+
+    window.addEventListener("resize", () => {
+      engine.resize();
+    });
+  </script>
+</body>
+</html>
+   worldZ += speed * dt;
+
+        const steer = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        laneOffset = Math.max(-6.2, Math.min(6.2, laneOffset + steer * 8.5 * dt));
+
+        const roadX = getRoadCurveX(worldZ);
+        const roadY = getRoadHeightY(worldZ);
+        const roadAngle = Math.atan(getRoadSlopeDX(worldZ));
+
+        golfCar.root.position.set(roadX + laneOffset, roadY, worldZ);
+        golfCar.root.rotation.y = roadAngle + steer * 0.06;
+
+        golfCar.wheels.forEach((w) => { w.rotation.x += speed * dt * 2.4; });
+
+        const minZ = worldZ - CHUNK_LEN * 4;
+        const maxZ = worldZ + CHUNK_LEN * (CHUNK_COUNT - 4);
+        chunks.forEach((c) => {
+          if (c.z < minZ) {
+            c.z += CHUNK_COUNT * CHUNK_LEN;
+          } else if (c.z > maxZ) {
+            c.z -= CHUNK_COUNT * CHUNK_LEN;
+          }
+          c.node.position.set(getRoadCurveX(c.z), getRoadHeightY(c.z), c.z);
+          c.node.rotation.y = Math.atan(getRoadSlopeDX(c.z));
+        });
+
+        const targetPos = new BABYLON.Vector3(golfCar.root.position.x, roadY + 1.25, golfCar.root.position.z);
+        camera.target = BABYLON.Vector3.Lerp(camera.target, targetPos, 0.16);
+        camera.alpha = BABYLON.Scalar.Lerp(camera.alpha, -Math.PI / 2 - roadAngle, 0.08);
+
+        speedValEl.textContent = Math.round(Math.abs(speed) * 3.6);
+      });
+
+      return scene;
+    }
+
+    createScene().catch((err) => reportError("فشل إنشاء المشهد", err));
+
+    window.addEventListener("resize", () => {
+      engine.resize();
+    });
+  </script>
+</body>
+</html>
+   golfLaneOffset = Math.max(-6.2, Math.min(6.2, golfLaneOffset + steer * 8.5 * dt));
+        }
+
+        const roadX = getRoadCurveX(worldZ);
+        const roadY = getRoadHeightY(worldZ);
+        const roadAngle = Math.atan(getRoadSlopeDX(worldZ));
+
+        currentCar.root.position.set(roadX + laneOffset, roadY, worldZ);
+        currentCar.root.rotation.y = roadAngle + (activeCar === currentCar ? steer * 0.06 : 0);
+
+        golfCar.root.position.set(roadX + golfLaneOffset, roadY, worldZ + 1.2);
+        golfCar.root.rotation.y = roadAngle + (activeCar === golfCar ? steer * 0.06 : 0);
+
+        [currentCar, golfCar].forEach((car) => {
+          car.wheels.forEach((w) => { w.rotation.x += speed * dt * 2.4; });
+        });
+
+        const minZ = worldZ - CHUNK_LEN * 4;
+        const maxZ = worldZ + CHUNK_LEN * (CHUNK_COUNT - 4);
+        chunks.forEach((c) => {
+          if (c.z < minZ) {
+            c.z += CHUNK_COUNT * CHUNK_LEN;
+          } else if (c.z > maxZ) {
+            c.z -= CHUNK_COUNT * CHUNK_LEN;
+          }
+          c.node.position.set(getRoadCurveX(c.z), getRoadHeightY(c.z), c.z);
+          c.node.rotation.y = Math.atan(getRoadSlopeDX(c.z));
+        });
+
+        const targetPos = new BABYLON.Vector3(activeCar.root.position.x, roadY + 1.25, activeCar.root.position.z);
+        camera.target = BABYLON.Vector3.Lerp(camera.target, targetPos, 0.16);
+        camera.alpha = BABYLON.Scalar.Lerp(camera.alpha, -Math.PI / 2 - roadAngle, 0.08);
+
+        speedValEl.textContent = Math.round(Math.abs(speed) * 3.6);
+      });
+
+      return scene;
+    }
+
+    createScene().catch((err) => reportError("فشل إنشاء المشهد", err));
+
+    window.addEventListener("resize", () => {
+      engine.resize();
+    });
+  </script>
+</body>
+</html>
